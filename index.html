@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PROMETHEUS-7 · Field Intelligence System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #080a06; min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+
+
+const TERRAINS = [
+  { id:"forest",  name:"Forest",  icon:"🌲", danger:2, tag:"TEMPERATE WOODLAND",
+    col:"#2d5a1b", colDim:"#0f2008", accent:"#6dbf47", particle:"leaf",
+    desc:"Dense canopy, abundant water, high biodiversity. Primary threats: hypothermia, disorientation." },
+  { id:"desert",  name:"Desert",  icon:"🏜️", danger:4, tag:"ARID ZONE",
+    col:"#7a3d0a", colDim:"#3d1f05", accent:"#f0901a", particle:"sand",
+    desc:"Extreme temp swings, scarce water, brutal UV. Dehydration kills within 3 days." },
+  { id:"arctic",  name:"Arctic",  icon:"❄️", danger:5, tag:"POLAR EXTREME",
+    col:"#0d3352", colDim:"#071a2a", accent:"#5bc8f0", particle:"snow",
+    desc:"Sub-zero temps, whiteout conditions, unstable ice. Hypothermia in under 1 hour." },
+  { id:"coastal", name:"Coastal", icon:"🌊", danger:3, tag:"LITTORAL ZONE",
+    col:"#0a3040", colDim:"#051820", accent:"#2ab8c8", particle:"wave",
+    desc:"Salt spray, tidal hazards, rich marine life. Freshwater scarcity is key challenge." },
+  { id:"jungle",  name:"Jungle",  icon:"🌴", danger:4, tag:"TROPICAL FOREST",
+    col:"#0d3d12", colDim:"#061f09", accent:"#3ddb5a", particle:"rain",
+    desc:"Extreme humidity, dense cover, venomous fauna. Infection and disorientation top threats." },
+  { id:"mountain",name:"Mountain",icon:"⛰️", danger:4, tag:"HIGH ALTITUDE",
+    col:"#2a2a40", colDim:"#141420", accent:"#9090d0", particle:"wind",
+    desc:"Thin air, rapid weather change, rockfall, avalanche. Altitude sickness can be fatal." },
+];
+
+const CATEGORIES = [
+  { id:"plants",  label:"Plants & Medicine", icon:"🌿" },
+  { id:"hunting", label:"Hunting",           icon:"🏹" },
+  { id:"fishing", label:"Fishing",           icon:"🎣" },
+  { id:"farming", label:"Farming",           icon:"🌱" },
+  { id:"water",   label:"Water & Fire",      icon:"💧" },
+  { id:"shelter", label:"Shelter",           icon:"🏕️" },
+];
+
+const DATA = {
+  forest:{
+    plants:[
+      { title:"Dandelion", icon:"🌼", tag:"edible",
+        facts:[{k:"USE",v:"Entire plant edible — roots, leaves, flowers. One of nature's most complete survival foods."},{k:"MEDICINE",v:"Root tea acts as diuretic and liver detox. Boil root 10 min, steep 5 more."},{k:"FIND",v:"Open areas, disturbed soil, meadow edges. Ubiquitous in temperate zones."},{k:"SEASON",v:"Spring–fall. Roots available and usable year-round."}],
+        tip:"Young spring leaves are least bitter. Roots roasted as coffee substitute." },
+      { title:"White Pine", icon:"🌲", tag:"edible",
+        facts:[{k:"USE",v:"Inner bark (cambium) edible raw or dried as emergency starch. Pine nuts from mature cones."},{k:"MEDICINE",v:"5 needles steeped in hot water = Vitamin C tea. Critical scurvy prevention."},{k:"RESIN",v:"Sap seals wounds as natural antiseptic and works as fire-starting pitch."}],
+        tip:"Always confirm 5 needles per bundle = White Pine.",
+        warn:"⚠ Yew tree looks similar with red berries — deeply toxic. NEVER use yew." },
+      { title:"Broadleaf Plantain", icon:"🌿", tag:"edible",
+        facts:[{k:"USE",v:"Leaves edible boiled or raw. High in vitamins A, C, and K."},{k:"MEDICINE",v:"Chew leaves and apply as poultice for stings, cuts, blisters, and rashes. Works within minutes."},{k:"FIND",v:"Compacted soil, roadsides, trailsides — thrives where humans walk."}],
+        tip:"One of the most important first-aid plants. Memorize this one cold." },
+      { title:"Yarrow", icon:"🌸", tag:"edible",
+        facts:[{k:"BLEED",v:"Pack crushed leaves directly into wounds to stop bleeding immediately (hemostatic)."},{k:"FEVER",v:"Leaf tea induces sweating to break fever."},{k:"PAIN",v:"Chew leaves for mild analgesic effect on toothache or headache."},{k:"ID",v:"Feathery fern-like leaves, flat-topped white flower clusters, peppery aroma."}],
+        tip:"Most important first-aid plant in temperate wilderness. Memorize it." },
+      { title:"Wild Garlic", icon:"🧄", tag:"edible",
+        facts:[{k:"USE",v:"Leaves, bulbs, and flowers fully edible. Natural antibiotic compounds throughout plant."},{k:"MEDICINE",v:"Crush and apply to infected wounds. Internally for respiratory and gut infections."},{k:"ID",v:"Strong unmistakable garlic smell when ANY part is crushed. Critical ID test."}],
+        warn:"⚠ DEATH CAMAS looks nearly identical. Has ZERO garlic smell. No smell = do not eat." },
+    ],
+    hunting:[
+      { title:"Figure-4 Deadfall", icon:"🪤", tag:"trap",
+        facts:[{k:"TARGETS",v:"Squirrel, rabbit, raccoon, groundhog."},{k:"WEIGHT",v:"Rock must be 10–20× the target animal's body weight."},{k:"MATERIAL",v:"3 sticks and any heavy flat rock or log. No cordage needed."}],
+        steps:["Find a heavy flat rock or log (10–20× animal's weight).","Carve 3 sticks: vertical post, horizontal bait arm, diagonal toggle.","Notch sticks so they interlock in tension under the rock weight.","Bait tip of horizontal arm with nuts, berries, or raw meat.","Balance rock on assembly. Animal disturbs bait → instant collapse."],
+        tip:"Set 5–8 traps simultaneously. Check every 4–6 hours. Wear gloves to mask scent." },
+      { title:"Snare Loop", icon:"🪢", tag:"trap",
+        facts:[{k:"MATERIAL",v:"550 paracord inner strands, wire, or braided plant fiber."},{k:"LOOP SIZE",v:"Rabbit: fist-sized (3in). Squirrel: 2 fingers wide."},{k:"HEIGHT",v:"Loop set 4in off trail surface, supported upright by a small twig."}],
+        steps:["Find active game trail — look for droppings, tracks, compressed ground.","Anchor snare securely to a stake or heavy branch.","Position loop 4in above trail surface at animal's head height.","Support loop with a twig so it stays open and upright.","Funnel the trail using placed branches to guide animals through snare."],
+        tip:"Place snares at 45° bends in trails where animals naturally slow their pace." },
+      { title:"Fish Spear", icon:"🗡️", tag:"active",
+        facts:[{k:"WOOD",v:"Straight-grained hardwood, 6–8ft. Ash, oak, or hickory preferred."},{k:"TIP",v:"Harden point in hot coals 10 min, rotating constantly. Don't fully char."},{k:"4-PRONG",v:"Split tip 6in in four directions for fish spear. Bind base to stop splitting further."}],
+        steps:["Select 6–8ft straight hardwood branch.","Carve tip to a sharp 4-sided point.","Split tip 6in from end twice at 90° for 4 prongs.","Bind split base tightly with cordage or plant fiber.","Harden all tips over hot coals 10 minutes, rotating continuously."],
+        warn:"⚠ Spear fishing requires stillness and patience. Stand downlight from target." },
+    ],
+    fishing:[
+      { title:"Hand Line", icon:"🎣", tag:"passive",
+        facts:[{k:"LINE",v:"Paracord inner strands, twisted plant fiber, or stripped clothing thread."},{k:"HOOK",v:"Carved from bone, hardwood, or bent safety pin / thorn."},{k:"BAIT",v:"Earthworms, grubs under logs, grasshoppers, berries."}],
+        steps:["Find slow pool or stream eddy — fish congregate and rest here.","Tie improvised hook to 10–15ft line.","Thread bait, lower gently near structure (fallen log, undercut bank).","Keep line taut. Subtle tension change + vibration = strike.","Lift smoothly and quickly when resistance is felt."],
+        tip:"Fish feed most actively at dawn and dusk. Overcast days are highly productive." },
+      { title:"Fish Weir", icon:"🌊", tag:"passive",
+        facts:[{k:"MATERIAL",v:"Rocks, sticks, woven branches — all natural, zero tools needed."},{k:"EFFORT",v:"1–2 hours to build, then fully passive. Highest ROI trap in any stream."},{k:"LOCATION",v:"Shallow streams with moderate current and visible fish activity."}],
+        steps:["Build V-shaped rock wall pointing downstream, opening facing upstream.","At the narrow V tip, place an enclosed basket or rock corral.","Fish swimming downstream funnel into trap and cannot easily reverse.","Check every few hours. Remove fish and re-bait quickly."],
+        tip:"Operates passively overnight. Highest calorie-per-effort return in stream environments." },
+    ],
+    farming:[
+      { title:"Forest Garden", icon:"🌱", tag:"long-term",
+        facts:[{k:"SITE",v:"South-facing clearing with minimum 6 hours direct sun. Non-negotiable."},{k:"SOIL",v:"Dig leaf litter and rotted wood into top 6in — free nutrient-rich medium."},{k:"CROPS",v:"Wild garlic, sorrel, nettles, dandelion — all self-seed reliably."}],
+        steps:["Clear 6×6ft area of grass and weeds. Retain sod for mulching.","Loosen soil 6in deep with hardened stick or antler tine.","Transplant edible seedlings found nearby — replant with root ball intact.","Mulch 3in deep with fallen leaves to retain moisture and suppress weeds.","Water daily from nearest water source."],
+        tip:"Plant in raised mounds if soil is waterlogged. Drainage prevents root rot." },
+      { title:"Seed Saving", icon:"🫘", tag:"long-term",
+        facts:[{k:"HARVEST",v:"Collect seeds from plants going to flower: amaranth, lamb's quarters, cattail pollen."},{k:"STORE",v:"Dry seeds fully in direct sun. Store in bark tube or folded leaf packet sealed with pine resin."},{k:"REPLANT",v:"Press seeds 1/4in into moist loose shaded soil at next planting window."}],
+        warn:"⚠ Identify plants POSITIVELY before harvesting seeds. Toxic lookalikes exist for many edible species." },
+    ],
+    water:[
+      { title:"Water Priority", icon:"💧", tag:"critical",
+        facts:[{k:"FIND",v:"Follow animal trails downhill. Birds fly toward water at dawn/dusk. Willows and cattails indicate water below."},{k:"COLLECT",v:"Gather morning dew from leaves with cloth. Dig outer bend of dry streambed."},{k:"PURIFY",v:"Rolling boil 1 full minute at sea level. 3 minutes at altitude. Char+sand+grass pre-filter."}],
+        tip:"3 days without water is lethal. Water is Priority #1 after shelter in any cold environment." },
+      { title:"Fire Starting", icon:"🔥", tag:"critical",
+        facts:[{k:"BOW DRILL",v:"Softest dry hardwood for board and spindle. Willow, cottonwood, cedar, or basswood."},{k:"TINDER",v:"Dried grass, birch bark, cattail fluff, fine shredded inner bark in bird-nest shape."},{k:"FLINT",v:"Strike quartz or flint against high-carbon steel at 30° angle into tinder bundle."}],
+        steps:["Prepare tinder bundle in bird-nest shape, finest material at center.","Carve depression in hearthboard, notch to edge, place bark chip below notch.","Press spindle into depression, use bow to rotate fast with firm downward pressure.","Watch for smoke, then glowing ember falling onto bark chip.","Transfer ember to tinder nest, close nest around it, blow gently until flame."] },
+    ],
+    shelter:[
+      { title:"Debris Hut", icon:"🏕️", tag:"overnight",
+        facts:[{k:"TIME",v:"2–4 hours to build. Begin 3 hours before dark."},{k:"SITE",v:"Avoid: low spots, dead trees, ridgelines, flood paths, animal trails."},{k:"SIZE",v:"Only big enough to fit your body snugly. Smaller volume = warmer."}],
+        steps:["Prop a 9ft ridgepole on a stump or boulder at shoulder height.","Lay branches at 45° along both sides as ribs.","Pile debris 2–3ft thick (leaves, ferns, bark) over the frame.","Create 6in+ leaf bed inside to insulate from ground cold.","Plug entrance with leafy branch bundle. Crawl in feet-first."],
+        tip:"If you can submerge your arm to the elbow in the debris, it's thick enough to insulate." },
+    ],
+  },
+  desert:{
+    plants:[
+      { title:"Prickly Pear Cactus", icon:"🌵", tag:"edible",
+        facts:[{k:"WATER",v:"Inner pad flesh holds moisture. Burn off spines with fire first, then use cloth to scrub glochids."},{k:"FOOD",v:"Pads and red fruits (tunas) fully edible. Remove all spines. Eat raw or roast."},{k:"MEDICINE",v:"Gel from pad soothes burns, sunburn, and wounds — similar mechanism to aloe."}],
+        tip:"Glochids (tiny hair spines) are worse than big spines. Use fire then cloth before handling." },
+      { title:"Agave", icon:"🌿", tag:"edible",
+        facts:[{k:"FOOD",v:"Central heart roasted is calorie-dense survival food. Pit-roast 24–48 hours."},{k:"FIBER",v:"Leaf fibers twisted into strong rope, cordage, or woven into baskets and sandals."},{k:"WATER",v:"Cut flower stalk before it emerges — plant pumps ~1qt/day of juice into the stump."}],
+        warn:"⚠ Raw agave sap is caustic and toxic. Always roast or boil the heart thoroughly before eating." },
+      { title:"Mesquite", icon:"🌳", tag:"edible",
+        facts:[{k:"FOOD",v:"Seed pods ground into high-protein, high-sugar flour. Most reliable desert food."},{k:"SEASON",v:"Pods ripen summer–fall. Collect when yellow-brown before they turn dark."},{k:"MEDICINE",v:"Bark sap used as antiseptic salve for skin wounds and infections."}],
+        tip:"Dry pods before grinding. Mesquite flour keeps for months and has low glycemic index." },
+      { title:"Desert Willow", icon:"🌿", tag:"edible",
+        facts:[{k:"MEDICINE",v:"Bark compounds are antifungal and antibacterial. Boil bark for wound wash."},{k:"FIND",v:"Dry creek beds (arroyos) — indicates underground water within 30ft."},{k:"USE",v:"Flexible branches for basket-weaving, bow construction, shelter framing."}],
+        tip:"Desert willow location indicates water. Dig at outer arroyo bend 2–4ft down." },
+    ],
+    hunting:[
+      { title:"Pit Trap", icon:"🪤", tag:"trap",
+        facts:[{k:"TARGETS",v:"Rodents, snakes (carefully), lizards — all viable desert protein."},{k:"BUILD",v:"Dig 12–18in hole with perfectly straight, smooth walls. Smooth = no escape."},{k:"COVER",v:"Light sticks and thin debris over hole. Bait the center."}],
+        steps:["Dig a hole 12–18 inches deep with smooth vertical walls.","Cover with interlaced light sticks and sparse debris.","Place bait in center of cover.","Mark location visibly so you can return safely.","Check every few hours — dispatch humanely with sharp strike."],
+        warn:"⚠ Mark your pits clearly. Unmarked pit traps are a danger to yourself and others." },
+      { title:"Nocturnal Hunting", icon:"🌙", tag:"active",
+        facts:[{k:"WHY",v:"Desert animals are primarily nocturnal to avoid lethal daytime heat."},{k:"LISTEN",v:"Kangaroo rats rustle loudly in dry brush. Snakes rasp across sand."},{k:"LIGHT",v:"Torch or moonlight — scan for eye-shine from rodents and reptiles."}],
+        warn:"⚠ Rattlesnakes and sidewinders are extremely active at night. Watch every step. Carry a stick." },
+    ],
+    fishing:[
+      { title:"Desert Water Hole", icon:"🎣", tag:"passive",
+        facts:[{k:"WHERE",v:"Tinajas (natural rock basins), springs, and desert ponds often hold fish and crawfish."},{k:"METHOD",v:"Hand-line with improvised hook, baited with insects found near water source."},{k:"BONUS",v:"Water holes concentrate all desert life. Set snares nearby simultaneously."}],
+        tip:"Any permanent desert water = food. Sit quietly and observe before approaching." },
+    ],
+    farming:[
+      { title:"Desert Micro-Farm", icon:"🌵", tag:"long-term",
+        facts:[{k:"WATER",v:"Irrigation non-negotiable. Dig a cistern to capture flash flood runoff."},{k:"CROPS",v:"Tepary beans, amaranth, and squash — bred for desert over thousands of years."},{k:"SHADE",v:"Build brush shade structure — direct desert sun kills most crops."}],
+        steps:["Select lowest terrain point to naturally collect runoff.","Build earthen berm 12in high to trap water.","Mulch soil 4–6 inches deep — prevents deadly evaporation.","Plant seeds immediately after any rain event.","Water ONLY at dawn and dusk. Never midday."] },
+    ],
+    water:[
+      { title:"Desert Water Collection", icon:"💧", tag:"critical",
+        facts:[{k:"SOLAR STILL",v:"Dig 3ft hole, container at bottom, clear plastic cover, small rock at center. Condensation drips in."},{k:"VEGETATION BAG",v:"Clear bag tied over leafy green bush in sunlight. Moisture from leaves condenses inside."},{k:"DEW",v:"Wipe rocks and plants with cloth at pre-dawn. Wring into container. Often productive."}],
+        warn:"⚠ NEVER drink seawater, urine, or raw saguaro/barrel cactus juice. All accelerate dehydration fatally." },
+    ],
+    shelter:[
+      { title:"Desert Shade Shelter", icon:"🏕️", tag:"critical",
+        facts:[{k:"PRIORITY",v:"Shade first. Temp differential between sun and shade can exceed 30°F."},{k:"BUILD",v:"Reflective emergency blanket (silver side OUT) suspended 18in above ground."},{k:"GROUND",v:"Elevate off ground — desert soil radiates stored heat at night."},{k:"TIMING",v:"Work only before 10am or after 4pm. Midday physical activity can be fatal."}],
+        tip:"A trench dug 18in underground can be 30°F cooler than surface. Use as sleeping position." },
+    ],
+  },
+  arctic:{
+    plants:[
+      { title:"Labrador Tea", icon:"🌿", tag:"edible",
+        facts:[{k:"USE",v:"Steep leaves in hot water 10 min. Rich in Vitamin C — critical scurvy prevention."},{k:"MEDICINE",v:"Treats colds, sore throat, and fever. Used by Arctic indigenous peoples for centuries."},{k:"ID",v:"Small shrub, leathery oval leaves with distinctive rust-brown FUZZY underside."}],
+        warn:"⚠ TOXIC LOOKALIKE: Bog Rosemary has similar leaves but WHITE/smooth underside. Check every time." },
+      { title:"Crowberry", icon:"🫐", tag:"edible",
+        facts:[{k:"USE",v:"Small black berries, tart, edible raw. Very high in Vitamin C and antioxidants."},{k:"FIND",v:"Exposed tundra heath, rocky slopes, circumpolar Arctic regions."},{k:"WINTER",v:"Berries persist on plant under snow — collectible even in deep winter."}],
+        tip:"Mix berries with rendered animal fat for high-calorie pemmican — essential arctic survival food." },
+      { title:"Rosehips", icon:"🌹", tag:"edible",
+        facts:[{k:"USE",v:"Bright red fruits of wild rose. 20× more Vitamin C than oranges by weight."},{k:"MEDICINE",v:"Critical scurvy prevention. Boil for tea or eat raw — remove hairy seeds."},{k:"FIND",v:"Shrubby areas at treeline, south-facing rocky slopes."}],
+        tip:"Gather and dry large quantities in summer. One of the most important winter survival foods." },
+      { title:"Cattail", icon:"🌾", tag:"edible",
+        facts:[{k:"USE",v:"Pollen as flour, green spikes boiled like corn, inner white stalk raw, roots roasted."},{k:"FIND",v:"Arctic and subarctic marshes, lake shores, river edges."},{k:"FLUFF",v:"Seed fluff used as wound dressing, fire tinder, and clothing insulation."}],
+        tip:"Cattail is one of the most complete survival plants. Every single part has a use." },
+    ],
+    hunting:[
+      { title:"Ice Fishing", icon:"🧊", tag:"passive",
+        facts:[{k:"SAFETY",v:"Minimum 4 inches of blue/clear ice to stand on. Test constantly."},{k:"TOOLS",v:"Improvise ice chisel from sharpened metal, bone, or antler tine."},{k:"METHOD",v:"Chop 10–12in hole. Cover with snow to prevent refreezing."}],
+        steps:["Test ice constantly — listen for cracking. 4in clear blue ice minimum.","Chop hole 10–12in diameter angled slightly.","Lower baited hook to just above lake bottom.","Cover hole with snow block — keeps warm, hides light, slows freeze.","Jig line gently every few minutes. Strike firmly when resistance felt."],
+        warn:"⚠ Always lay rope flat on ice. Never cross unknown ice alone without an escape tether plan." },
+      { title:"Snowshoe Hare Snare", icon:"🪢", tag:"passive",
+        facts:[{k:"TARGETS",v:"Snowshoe hare — most reliable arctic protein. Populations are dense in good years."},{k:"SNARE",v:"Set at 4in height, fist-sized loop, along compressed snow runway."},{k:"TRACK",v:"Hare trails compact snow into clearly visible blue-white runways."}],
+        tip:"Hare populations cycle ~10 years. In lean years, diversify aggressively — ptarmigan and fish." },
+      { title:"Ptarmigan Trapping", icon:"🦅", tag:"passive",
+        facts:[{k:"BEHAVIOR",v:"Ptarmigan freeze when threatened, relying on camouflage. They won't flee immediately."},{k:"TRAP",v:"String snares at head height along walking paths in dense willow brush."},{k:"APPROACH",v:"Walk slowly and scan ground level — they are invisible at rest. Look for dark beak."}],
+        tip:"In winter, ptarmigan sleep in snow burrows. Probe with a stick in likely areas at dusk." },
+    ],
+    fishing:[
+      { title:"Open Water Fishing", icon:"🎣", tag:"seasonal",
+        facts:[{k:"SEASON",v:"Ice-free months June–Sept. Arctic rivers and lakes are extremely productive."},{k:"TARGETS",v:"Arctic char, grayling, whitefish, salmon during fall runs."},{k:"METHOD",v:"Hand-line with improvised lure: shiny metal, fish skin, or bright-colored material."}],
+        steps:["Scout clear pools below rapids or inside river bends.","Fish with improvised lure or live insect bait.","Cast upstream and retrieve slowly against current.","Fish prefer deep water midday — target shallows at dawn and dusk.","During salmon run, fish are dense enough to spear in shallows."],
+        tip:"Salmon runs can provide weeks of food. Time your location accordingly." },
+    ],
+    farming:[
+      { title:"Arctic Micro-Garden", icon:"🌱", tag:"seasonal",
+        facts:[{k:"SEASON",v:"60–90 day growing window only. Plant immediately after last frost."},{k:"CROPS",v:"Ultra fast-maturing: radishes (25 days), spinach (30 days), kale (55 days)."},{k:"SUN",v:"Plant exclusively on south-facing slopes. Even a 5° difference matters."},{k:"CLOCHE",v:"Clear plastic sheeting creates micro-greenhouse, extends season 2–3 weeks."}],
+        tip:"24-hour summer daylight in true Arctic zones accelerates plant growth dramatically." },
+    ],
+    water:[
+      { title:"Arctic Water & Fire", icon:"💧", tag:"critical",
+        facts:[{k:"SNOW",v:"Melt snow — NEVER eat it directly. Eating snow drops core temperature and burns critical calories."},{k:"ICE",v:"Old blue/clear lake ice is low in salt and safe to melt. Fresh sea ice is too salty."},{k:"FIRE",v:"Use double-layer of green logs as base platform — fire melts through snow otherwise."},{k:"FUEL",v:"Dried lichen, animal fat, dried tundra shrubs, driftwood."}],
+        warn:"⚠ Wet clothing in arctic = death within hours. Dry clothing is as critical as fire itself. Regulate exertion to prevent sweating." },
+    ],
+    shelter:[
+      { title:"Quinzee Snow Shelter", icon:"🏕️", tag:"overnight",
+        facts:[{k:"PERFORMANCE",v:"Interior stays ~27°F even when outside is -40°F. Life-saving differential."},{k:"TIME",v:"2 hours to build. Non-negotiable arctic survival shelter."}],
+        steps:["Pile snow into 6–8ft mound and pack firmly.","Insert 12in sticks into mound as interior thickness guides.","Wait 2 hours for snow to sinter (harden). CRITICAL — do not skip.","Hollow out interior until you hit stick tips.","Poke small ventilation hole through roof with a pole.","Place pack or snow block at entrance to block wind."],
+        tip:"Sleeping platform must be HIGHER than the entrance — cold air sinks, warmth pools upward." },
+    ],
+  },
+  coastal:{
+    plants:[
+      { title:"Sea Purslane", icon:"🌿", tag:"edible",
+        facts:[{k:"USE",v:"Succulent salty leaves. Eat raw as trail food or boil. One of the most common coastal edibles."},{k:"NUTRITION",v:"High in omega-3 fatty acids and Vitamin C. Comparable to spinach in nutrition density."},{k:"FIND",v:"Salt marshes, beach edges, coastal dunes — often grows in dense carpets."}],
+        tip:"Sea purslane can be gathered in large quantities quickly. Excellent high-nutrition field food." },
+      { title:"Kelp & Seaweed", icon:"🌊", tag:"edible",
+        facts:[{k:"USE",v:"Edible raw or dried. High in iodine, calcium, and essential minerals."},{k:"HARVEST",v:"Collect fresh from living plants on rocks. Avoid dark, decomposing washed-up seaweed."},{k:"MEDICINE",v:"Kelp gel soothes burns and skin abrasions as topical treatment."}],
+        tip:"Green and brown seaweeds are generally safe. Confirm red seaweeds carefully before eating." },
+      { title:"Beach Rose (Rosa Rugosa)", icon:"🌹", tag:"edible",
+        facts:[{k:"USE",v:"Rose hips (red oval fruits) extremely high in Vitamin C — 20× that of oranges."},{k:"FIND",v:"Sandy coastal dunes, rocky cliffs, beach edges — dense thorny shrub."},{k:"MEDICINE",v:"Tea from hips for Vitamin C deficiency, immune support, and anti-inflammatory."}],
+        tip:"Gather hips in fall when deep red. Dry for long-term storage." },
+    ],
+    hunting:[
+      { title:"Shellfish Harvest", icon:"🦀", tag:"edible",
+        facts:[{k:"FIND",v:"Mussels on exposed rocks. Crabs under tide pool rocks. Clams in sand 2–4in down."},{k:"GATHER",v:"Mussels must be closed or close when tapped. Discard any that stay open."},{k:"COOK",v:"Steam or boil all shellfish until shells open. Never eat raw in wilderness."}],
+        warn:"⚠ RED TIDE (Paralytic Shellfish Poisoning) is lethal. Red/brown water or dead fish = avoid ALL shellfish." },
+      { title:"Shore Bird Snaring", icon:"🦆", tag:"passive",
+        facts:[{k:"METHOD",v:"Noose snares laid flat on beach where shorebirds actively forage."},{k:"BAIT",v:"Small fish, clams, or mussel meat to attract birds to a specific spot."},{k:"LOOP",v:"3–4in loop, raised 1in off ground using small twig support."}],
+        tip:"Shorebirds patrol the tideline predictably. Set snares along their established foraging routes." },
+    ],
+    fishing:[
+      { title:"Tidal Pool Foraging", icon:"🎣", tag:"passive",
+        facts:[{k:"TARGETS",v:"Small fish, sea urchins, crabs, limpets, sea cucumbers — all edible."},{k:"METHOD",v:"Spear small fish or hand-collect exposed creatures at low tide."},{k:"EAT",v:"Sea urchin roe eaten raw. Sea cucumber boiled. Limpets cooked on rock over fire."}],
+        tip:"Plan your day around low tide — it reveals the most food resources available." },
+      { title:"Beach Seining", icon:"🌊", tag:"active",
+        facts:[{k:"BUILD",v:"Weave net from paracord, vines, or clothing strips between two strong poles."},{k:"USE",v:"Two people drag net through shallow surf parallel to shore, then pull both ends to beach."},{k:"TARGETS",v:"Schools of small fish, shrimp, mullet in the surf zone."}],
+        tip:"Even crude woven nets catch significant quantities in coastal waters." },
+    ],
+    farming:[
+      { title:"Coastal Kitchen Garden", icon:"🌱", tag:"long-term",
+        facts:[{k:"SOIL",v:"Mix coastal sand with seaweed compost. Rinse salt off seaweed first — excellent free fertilizer."},{k:"CROPS",v:"Salt-tolerant natives: sea kale, samphire, orach (sea spinach), coastal mustard."},{k:"WATER",v:"Use fresh water ONLY. Even slightly brackish water stresses most crops fatally."}],
+        tip:"Build brush windbreak on ocean side — salt spray and constant wind stresses plants severely." },
+    ],
+    water:[
+      { title:"Coastal Fresh Water", icon:"💧", tag:"critical",
+        facts:[{k:"INLAND",v:"Walk 200–500m inland. Green vegetation shift away from halophytes = freshwater below."},{k:"SEEPS",v:"Where rock cliffs meet beach — natural freshwater seeps often emerge here."},{k:"RAIN",v:"Collect from every available surface — coastal areas receive frequent rainfall."},{k:"SOLAR STILL",v:"Dig pit over saltwater, clear plastic above — evaporation desalinizes effectively."}],
+        warn:"⚠ NEVER drink seawater. It accelerates dehydration and will kill you within 1–3 days. Never an acceptable alternative." },
+    ],
+    shelter:[
+      { title:"Coastal Shelter Strategy", icon:"🏕️", tag:"overnight",
+        facts:[{k:"TIDES",v:"ALWAYS identify high tide mark on rocks before selecting shelter location. Absolute minimum elevation."},{k:"WIND",v:"Build on lee side of dunes, rocky formations, or cliff face bases."},{k:"STRUCTURE",v:"Lean-to of driftwood against a cliff face — fast, effective, uses abundant coastal materials."},{k:"SIGNAL",v:"Lay giant SOS from contrasting colored rocks on open beach — visible from altitude."}],
+        warn:"⚠ Coastal weather changes extremely rapidly. Build robust shelter immediately even in fine conditions." },
+    ],
+  },
+  jungle:{
+    plants:[
+      { title:"Banana Plant", icon:"🍌", tag:"edible",
+        facts:[{k:"FOOD",v:"Fruit, inner stalk core, and flowers all edible. One of the most complete jungle food sources."},{k:"WATER",v:"Cut stalk at ground level. Scoop hollow — refills with water from roots repeatedly."},{k:"SHELTER",v:"Enormous leaves for rain collection, ground insulation, and roof thatching."}],
+        tip:"Wild bananas smaller with many seeds. Boil seeds with flesh to reduce bitterness." },
+      { title:"Bamboo", icon:"🎋", tag:"edible",
+        facts:[{k:"FOOD",v:"Young shoots under 12in: boil in two changes of water until tender. High in protein."},{k:"WATER",v:"Shake hollow mature sections — listen for sloshing. Cut for clean water."},{k:"TOOL",v:"Split bamboo edge is razor-sharp. Invaluable for cutting, building, fashioning hooks and traps."}],
+        warn:"⚠ Raw bamboo shoots contain hydrogen cyanide precursors. ALWAYS boil in TWO changes of water before eating." },
+      { title:"Wild Ginger", icon:"🌿", tag:"edible",
+        facts:[{k:"ID",v:"Ground-level plant with large heart-shaped leaves. Unmistakable ginger smell when root crushed."},{k:"MEDICINE",v:"Root tea for nausea, stomach pain, and fever reduction."},{k:"ANTIPARASITIC",v:"Antimicrobial compounds. Chew root to reduce infection risk from contaminated food or water."}],
+        tip:"Wild ginger root is one of the most useful jungle medicines. Learn to identify by smell." },
+      { title:"Papaya (Wild)", icon:"🍈", tag:"edible",
+        facts:[{k:"FOOD",v:"Ripe fruit sweet and calorie-dense. Unripe green fruit boiled or roasted as starchy vegetable."},{k:"MEDICINE",v:"Papaya seeds are antiparasitic — chew 1 tsp daily to combat intestinal worms."},{k:"ENZYME",v:"Latex from unripe fruit (papain) tenderizes meat and helps clear infected wounds."}],
+        tip:"In jungle, intestinal parasites are serious. Regular papaya seed consumption is preventive." },
+    ],
+    hunting:[
+      { title:"Jungle Snaring", icon:"🪢", tag:"passive",
+        facts:[{k:"TARGETS",v:"Wild pig, large rodents, jungle fowl, iguana."},{k:"TRAILS",v:"Animal trails clearly defined by mud prints, disturbed vegetation, and musky odor."},{k:"SPRING SNARE",v:"Bent sapling trigger lifts animal off ground — prevents scavengers from stealing catch."}],
+        steps:["Identify well-used trail — mud tracks, bent vegetation, droppings, smell.","Clear 6in section of trail at chest height for your target animal.","Tie snare loop to a bent sapling trigger for spring action.","Bait approach with ripe fruit — most effective tropical bait.","Check every 2–4 hours — jungle heat spoils meat in under 3 hours."],
+        warn:"⚠ Check snares every 2–4 hours maximum. Jungle heat destroys uncollected game extremely rapidly." },
+      { title:"Frog & Reptile", icon:"🐸", tag:"active",
+        facts:[{k:"TARGETS",v:"Large dull-colored frogs, lizards, iguana, small turtles — all excellent protein."},{k:"METHOD",v:"Torch hunt at night — frogs freeze in light near water. Spear or hand-catch."},{k:"COOK",v:"Always fully cook reptiles and amphibians to kill parasites, bacteria, and salmonella."}],
+        warn:"⚠ Brightly colored frogs = ALWAYS TOXIC (poison dart frogs). Only eat dull brown/green frogs. Any doubt = don't eat." },
+    ],
+    fishing:[
+      { title:"River Fishing", icon:"🎣", tag:"active",
+        facts:[{k:"RIVERS",v:"Jungle rivers are among the most fish-rich environments on Earth."},{k:"TARGETS",v:"Catfish, large cichlids, tilapia, and many regional species."},{k:"BAIT",v:"Insects, ripe fruit, beetle grubs from rotted wood — all highly effective tropical baits."}],
+        tip:"Piranha are edible and delicious. Use doubled wire leader — they bite through monofilament instantly." },
+    ],
+    farming:[
+      { title:"Jungle Slash-and-Char", icon:"🌱", tag:"long-term",
+        facts:[{k:"METHOD",v:"Clear area, burn all debris — charcoal enriches notoriously thin and poor jungle soil."},{k:"BIOCHAR",v:"Never just slash without burning. Charcoal amendment is what makes jungle farming viable."},{k:"CROPS",v:"Cassava, sweet potato, taro — calorie-dense, fast-growing, humidity-tolerant."}],
+        steps:["Clear 8×8ft area using bamboo or stone cutting tool.","Burn all cleared vegetation completely. Collect the charcoal.","Mix charcoal into top 4in of soil thoroughly.","Plant cassava cuttings or taro divisions at 18in spacing.","Build mounded rows to elevate roots above heavy rain flooding level."],
+        tip:"Taro and cassava planted from cuttings require almost no care in jungle conditions." },
+    ],
+    water:[
+      { title:"Jungle Water Sources", icon:"💧", tag:"critical",
+        facts:[{k:"VINES",v:"Cut large vines high and tilt cut end into mouth. Many species provide clean drinkable water."},{k:"BROMELIAD",v:"Cup-shaped plants collect water in leaf axils — often surprisingly clean."},{k:"PURIFY",v:"Even crystal-clear jungle water carries dangerous parasites (Giardia, amoeba). ALWAYS boil."}],
+        warn:"⚠ Milky, colored, bitter, or bad-smelling vine water = TOXIC. Clear, tasteless, odorless ONLY. Taste-test a single drop first." },
+    ],
+    shelter:[
+      { title:"Elevated Platform Shelter", icon:"🏕️", tag:"overnight",
+        facts:[{k:"CRITICAL",v:"NEVER sleep on jungle floor. Insects, snakes, centipedes, flooding, and hypothermia all threaten ground sleepers."},{k:"BUILD",v:"Lash 4 bamboo poles between 4 trees at hip height. Add split-bamboo platform. Lean-to roof above."},{k:"ROOF",v:"Overlap large leaves from bottom upward like shingles. Banana, palm, or taro leaves ideal."},{k:"INSECTS",v:"Burn smoky fire underneath platform at dusk to drive mosquitoes away."}],
+        tip:"Check tree canopy above for dead branches — 'widow makers' fall without warning during wind or rain." },
+    ],
+  },
+  mountain:{
+    plants:[
+      { title:"Wild Onion", icon:"🧅", tag:"edible",
+        facts:[{k:"USE",v:"Bulb and greens fully edible raw or cooked. Antibacterial properties throughout."},{k:"FIND",v:"Mountain meadows, rocky slopes, subalpine zones — often in patches."},{k:"MEDICINE",v:"Crush and pack into bites, cuts, or infected wounds as natural antibacterial agent."}],
+        warn:"⚠ DEATH CAMAS has identical appearance. Always confirm strong onion smell before tasting. No smell = TOXIC." },
+      { title:"Spruce Needles", icon:"🌲", tag:"edible",
+        facts:[{k:"MEDICINE",v:"Rich in Vitamin C — critical scurvy prevention. Steep young needles in hot water 10 min."},{k:"USE",v:"Chew young tip buds for nutrition and morale."},{k:"RESIN",v:"Tree resin as fire-starting pitch, wound sealant, and waterproofing material."}],
+        tip:"Mountain spruce tea has saved lives in prolonged survival situations. Gather needles in bulk." },
+      { title:"Arnica", icon:"🌻", tag:"seasonal",
+        facts:[{k:"MEDICINE",v:"Crushed flowers applied externally to bruises, sprains, and muscle trauma. Strong anti-inflammatory."},{k:"FIND",v:"Mountain meadows, open rocky slopes, subalpine terrain up to treeline."},{k:"USE",v:"Soak dried flowers in any available oil for 4 weeks to make arnica salve."}],
+        warn:"⚠ EXTERNAL USE ONLY in significant amounts. Do not ingest large quantities — toxic at high doses." },
+      { title:"Valerian", icon:"🌸", tag:"seasonal",
+        facts:[{k:"MEDICINE",v:"Root tea produces sedation and sleep. Critical for maintaining mental stability under prolonged stress."},{k:"FIND",v:"Moist mountain meadows, streambanks, and shaded valley floors."},{k:"ID",v:"Clusters of tiny white/pink flowers, deeply pungent root odor when dug."}],
+        tip:"Sleep deprivation kills judgment faster than almost anything. Valerian can restore critical rest." },
+    ],
+    hunting:[
+      { title:"Mountain Snaring", icon:"🪢", tag:"passive",
+        facts:[{k:"TARGETS",v:"Marmots, pika, mountain hare, ptarmigan, blue grouse."},{k:"LOCATION",v:"Boulder gaps and rocky tunnels are natural funnels — ideal snare placement."},{k:"ALTITUDE",v:"Animal diversity drops above 11,000ft. Focus effort in 7,000–10,000ft zone."}],
+        tip:"Marmots are large, calorie-dense, and relatively easy to trap at burrow entrances." },
+      { title:"Large Game Stalking", icon:"🦌", tag:"active",
+        facts:[{k:"TARGETS",v:"Deer, elk, mountain goat — spotted at treeline at dawn and dusk reliably."},{k:"WIND",v:"Move ONLY into or perpendicular to the wind. Animals detect you hundreds of yards away."},{k:"MOVEMENT",v:"Move on each exhale of the target animal. Freeze when it lifts its head."}],
+        warn:"⚠ Large game hunting without a firearm is extremely energy-intensive. Prioritize small game trapping." },
+    ],
+    fishing:[
+      { title:"Alpine Lake Trout", icon:"🎣", tag:"seasonal",
+        facts:[{k:"TARGETS",v:"Cutthroat, brook, and brown trout in alpine lakes — often less pressured and easier to catch."},{k:"METHOD",v:"Hand-line with improvised fly: wrap hook with bright yarn, feathers, or fur."},{k:"SPAWN",v:"Fall spawning brings trout into rocky shallows in large, catchable concentrations."}],
+        tip:"During fall spawn, trout are so concentrated in shallows that spearing becomes viable." },
+    ],
+    farming:[
+      { title:"High Altitude Growing", icon:"🌱", tag:"seasonal",
+        facts:[{k:"FROST",v:"Frost possible any night above 8,000ft even in summer. Cover all crops every evening."},{k:"CROPS",v:"Cold-tolerant only: kale, spinach, peas, potatoes, turnips, barley, rye."},{k:"TERRACE",v:"Cut terraced beds with rock retaining walls — captures runoff, prevents erosion."}],
+        steps:["Select south-facing slope below treeline for maximum sun and wind protection.","Build terraced beds with rock retaining walls on slope contours.","Gather richer soil from valley bottoms to supplement rocky mountain substrate.","Cover with clear plastic at night — prevents frost, adds 5–10°F.","Harvest aggressively as season ends — leave nothing in ground."],
+        tip:"Mountain growing season is short but intense. Every single day of growth counts." },
+    ],
+    water:[
+      { title:"Mountain Water Strategy", icon:"💧", tag:"critical",
+        facts:[{k:"SOURCE",v:"High snowmelt streams above treeline are often clean. Lower streams have more animal contamination."},{k:"PURIFY",v:"Boil 3 full minutes at high altitude — boiling point drops significantly with elevation."},{k:"AVOID",v:"Still ponds in animal grazing meadows — extremely heavy Giardia and cryptosporidium contamination."}],
+        tip:"Running water always preferred to still water at altitude. Follow the sound of water." },
+    ],
+    shelter:[
+      { title:"Mountain Emergency Shelter", icon:"🏕️", tag:"critical",
+        facts:[{k:"PRIORITY",v:"GET BELOW TREELINE in any storm. Lightning and hypothermia above treeline can kill in minutes."},{k:"NATURAL",v:"Rock overhangs, dense spruce clusters, and cliff bases are fastest available shelters."},{k:"SNOW CAVE",v:"Dig horizontally into snow slope, then angle upward — cold air drains out the low entrance."}],
+        warn:"⚠ Mountain weather changes in under 5 minutes. Never be above treeline at dusk or in building clouds." },
+    ],
+  },
+};
+
+const BOOT_LINES = [
+  "PROMETHEUS-7 FIELD INTELLIGENCE SYSTEM v4.2.1",
+  "INITIALIZING CORE TERRAIN DATABASE........OK",
+  "LOADING BOTANICAL IDENTIFICATION ENGINE...OK",
+  "LOADING WILDLIFE TRACKING PROTOCOLS......OK",
+  "LOADING MEDICAL PLANT DATABASE............OK",
+  "VERIFYING OFFLINE DATA INTEGRITY..........PASS",
+  "ALL SYSTEMS NOMINAL. READY FOR DEPLOYMENT.",
+];
+
+const EMERGENCY_STEPS = [
+  { icon:"🧠", n:"01", title:"STOP & THINK", body:"Panic kills faster than any wilderness threat. Sit down. Breathe. Assess your situation with a calm, rational mind." },
+  { icon:"🛡️", n:"02", title:"PROTECT YOURSELF", body:"Address immediate threats to body temperature, injury, or toxic exposure. Shelter from exposure before all else." },
+  { icon:"📍", n:"03", title:"DETERMINE LOCATION", body:"Note your last known position. Identify landmarks and sun direction. Stay put if rescue is possible." },
+  { icon:"💧", n:"04", title:"WATER PRIORITY", body:"3 days without water. Find, collect, and purify immediately. Do not wait until you feel thirsty — thirst means you're already impaired." },
+  { icon:"🔥", n:"05", title:"FIRE", body:"Warmth, signaling, water purification, morale. Build before dark. Never underestimate hypothermia risk even in mild weather." },
+  { icon:"🆘", n:"06", title:"SIGNAL CONSTANTLY", body:"Three of anything = distress signal. 3 whistle blasts, 3 fires, SOS in snow or sand. Never stop signaling." },
+  { icon:"🍖", n:"07", title:"FOOD LAST", body:"3 weeks without food. Focus on water and shelter first. Risk of injury from hunting is not worth it until primary needs are met." },
+];
+
+/* ─── PARTICLE CANVAS ─────────────────────────────────────────── */
+function ParticleCanvas({ type, accent }) {
+  const canvasRef = useRef(null);
+  const animRef   = useRef(null);
+
+  useEffect(()=>{
+    const canvas = canvasRef.current;
+    if(!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width  = canvas.offsetWidth  || 400;
+    const H = canvas.height = canvas.offsetHeight || 140;
+    const count = type==="rain"?90:type==="sand"?70:45;
+    const hex = accent.replace("#","");
+    const r=parseInt(hex.slice(0,2),16), g=parseInt(hex.slice(2,4),16), b=parseInt(hex.slice(4,6),16);
+
+    const particles = Array.from({length:count},()=>({
+      x:Math.random()*W, y:Math.random()*H,
+      vx: type==="sand"?2.5+Math.random()*3: type==="wind"?3+Math.random()*4: (Math.random()-.5)*.5,
+      vy: type==="leaf"?.4+Math.random()*.7: type==="snow"?.6+Math.random()*1.2: type==="rain"?5+Math.random()*5: type==="sand"?.1+Math.random()*.2: type==="wind"?1.5+Math.random()*2: (Math.random()-.5)*.4,
+      life:Math.random()*Math.PI*2, sz:type==="rain"?1.5:2+Math.random()*3,
+      ang:Math.random()*Math.PI*2, spin:(Math.random()-.5)*.05,
+    }));
+
+    const draw=()=>{
+      ctx.clearRect(0,0,W,H);
+      particles.forEach(p=>{
+        p.x+=p.vx; p.y+=p.vy; p.life+=.004; p.ang+=p.spin;
+        if(p.x>W+10) p.x=-10; if(p.x<-10) p.x=W+10;
+        if(p.y>H+10){p.y=-10; p.x=Math.random()*W;}
+        if(p.y<-10) p.y=H+10;
+        const a=.12+Math.sin(p.life)*.08;
+        ctx.save(); ctx.globalAlpha=a;
+        if(type==="rain"){
+          ctx.strokeStyle=`rgb(${r},${g},${b})`; ctx.lineWidth=.9;
+          ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-p.vx*.5,p.y-p.vy*.4); ctx.stroke();
+        } else if(type==="leaf"){
+          ctx.fillStyle=`rgb(${r},${g},${b})`; ctx.translate(p.x,p.y); ctx.rotate(p.ang);
+          ctx.fillRect(-p.sz/2,-p.sz/4,p.sz,p.sz/2);
+        } else if(type==="wave"){
+          ctx.strokeStyle=`rgb(${r},${g},${b})`; ctx.lineWidth=1.2;
+          ctx.beginPath(); ctx.moveTo(p.x,p.y);
+          ctx.quadraticCurveTo(p.x+20,p.y-6+Math.sin(p.life)*4,p.x+40,p.y); ctx.stroke();
+        } else {
+          ctx.fillStyle=`rgb(${r},${g},${b})`;
+          ctx.beginPath(); ctx.arc(p.x,p.y,p.sz/2,0,Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+      });
+      animRef.current=requestAnimationFrame(draw);
+    };
+    draw();
+    return()=>cancelAnimationFrame(animRef.current);
+  },[type,accent]);
+
+  return <canvas ref={canvasRef} style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}}/>;
+}
+
+/* ─── AI ADVISOR ─────────────────────────────────────────────── */
+function AIAdvisor({terrain, accent}){
+  const [q,setQ]=useState(""); const [ans,setAns]=useState(""); const [busy,setBusy]=useState(false); const [err,setErr]=useState("");
+  const ask=async()=>{
+    if(!q.trim()) return;
+    setBusy(true); setAns(""); setErr("");
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        model:"claude-sonnet-4-20250514",max_tokens:1000,
+        system:`You are PROMETHEUS-7, an elite military wilderness survival intelligence AI. The operator is currently in a ${terrain} environment. Give concise, accurate, actionable field survival guidance. Lead with the most critical information. Use ▸ bullet points for steps. Be direct — lives may depend on this. Never recommend illegal activities. Note when professional training is required.`,
+        messages:[{role:"user",content:q}]
+      })});
+      const d=await res.json();
+      if(d.error) throw new Error(d.error.message);
+      setAns(d.content?.[0]?.text||"No response received.");
+    }catch(e){setErr("COMMS ERROR: "+e.message);}
+    finally{setBusy(false);}
+  };
+  return(
+    <div style={{background:"rgba(0,0,0,0.65)",border:`1px solid ${accent}60`,borderRadius:3,padding:16,backdropFilter:"blur(10px)"}}>
+      <div style={{fontFamily:"var(--mono)",fontSize:10,color:accent,letterSpacing:3,marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
+        <span style={{display:"inline-block",width:8,height:8,borderRadius:"50%",background:accent,boxShadow:`0 0 10px ${accent}`,animation:"pulse 2s infinite"}}/>
+        PROMETHEUS AI FIELD ADVISOR — ONLINE
+      </div>
+      <div style={{display:"flex",gap:8,marginBottom:12}}>
+        <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&ask()}
+          placeholder={`Ask any ${terrain} survival question...`}
+          style={{flex:1,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.14)",borderRadius:2,padding:"9px 14px",color:"#e8ead8",fontFamily:"var(--mono)",fontSize:12,outline:"none"}}/>
+        <button onClick={ask} disabled={busy} style={{padding:"0 18px",background:accent,border:"none",borderRadius:2,fontFamily:"var(--mono)",fontSize:11,fontWeight:700,letterSpacing:2,color:"#000",cursor:busy?"not-allowed":"pointer",opacity:busy?.5:1}}>
+          {busy?"…":"QUERY"}
+        </button>
+      </div>
+      {busy&&<div style={{fontFamily:"var(--mono)",fontSize:11,color:accent,letterSpacing:2,animation:"pulse 1s infinite"}}>PROCESSING FIELD INTELLIGENCE…</div>}
+      {err&&<div style={{fontFamily:"var(--mono)",fontSize:11,color:"#f06060",letterSpacing:1}}>{err}</div>}
+      {ans&&<div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.09)",borderLeft:`3px solid ${accent}`,borderRadius:2,padding:"12px 14px",fontFamily:"var(--body)",fontSize:13,color:"#c8cbb8",lineHeight:1.75,maxHeight:320,overflowY:"auto",whiteSpace:"pre-wrap"}}>{ans}</div>}
+    </div>
+  );
+}
+
+/* ─── SURVIVAL CALCULATOR ────────────────────────────────────── */
+const PRESETS={rest:{cal:1800,water:2.0,label:"At Rest"},light:{cal:2500,water:3.0,label:"Light Activity"},moderate:{cal:3200,water:4.5,label:"Moderate Labor"},heavy:{cal:4500,water:6.0,label:"Heavy Exertion"}};
+
+function SurvivalCalc({accent}){
+  const [act,setAct]=useState("moderate"); const [temp,setTemp]=useState(60); const [wt,setWt]=useState(180); const [days,setDays]=useState(3);
+  const p=PRESETS[act];
+  const tmod=temp<32?1.4:temp<50?1.2:temp>100?1.3:1;
+  const cal=Math.round(p.cal*tmod*(wt/180));
+  const water=(p.water*tmod*(temp>85?1.3:1)).toFixed(1);
+  return(
+    <div style={{background:"rgba(0,0,0,0.55)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:3,padding:16}}>
+      <div style={{fontFamily:"var(--mono)",fontSize:10,color:"rgba(255,255,255,0.3)",letterSpacing:3,marginBottom:14}}>⟳ SURVIVAL RESOURCE CALCULATOR</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:14,marginBottom:16}}>
+        <div>
+          <div style={{fontFamily:"var(--mono)",fontSize:9,color:"rgba(255,255,255,0.3)",letterSpacing:2,marginBottom:8}}>ACTIVITY LEVEL</div>
+          {Object.entries(PRESETS).map(([k,v])=>(
+            <label key={k} style={{display:"flex",alignItems:"center",gap:6,marginBottom:5,cursor:"pointer"}}>
+              <input type="radio" value={k} checked={act===k} onChange={()=>setAct(k)} style={{accentColor:accent}}/>
+              <span style={{fontFamily:"var(--mono)",fontSize:11,color:act===k?accent:"rgba(200,203,184,0.5)"}}>{v.label}</span>
+            </label>
+          ))}
+        </div>
+        <div>
+          <div style={{fontFamily:"var(--mono)",fontSize:9,color:"rgba(255,255,255,0.3)",letterSpacing:2,marginBottom:6}}>BODY WEIGHT (LBS)</div>
+          <input type="range" min={100} max={300} value={wt} onChange={e=>setWt(+e.target.value)} style={{width:"100%",accentColor:accent}}/>
+          <div style={{fontFamily:"var(--mono)",fontSize:14,color:accent,marginBottom:12}}>{wt} lbs</div>
+          <div style={{fontFamily:"var(--mono)",fontSize:9,color:"rgba(255,255,255,0.3)",letterSpacing:2,marginBottom:6}}>TEMP (°F)</div>
+          <input type="range" min={-40} max={120} value={temp} onChange={e=>setTemp(+e.target.value)} style={{width:"100%",accentColor:accent}}/>
+          <div style={{fontFamily:"var(--mono)",fontSize:14,color:temp<32?"#5bc8f0":temp>100?"#f09030":accent}}>{temp}°F</div>
+        </div>
+        <div>
+          <div style={{fontFamily:"var(--mono)",fontSize:9,color:"rgba(255,255,255,0.3)",letterSpacing:2,marginBottom:6}}>PLANNING DAYS</div>
+          <input type="range" min={1} max={30} value={days} onChange={e=>setDays(+e.target.value)} style={{width:"100%",accentColor:accent}}/>
+          <div style={{fontFamily:"var(--mono)",fontSize:14,color:accent,marginBottom:16}}>{days} days</div>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:8}}>
+        {[{l:"DAILY CALORIES",v:`${cal.toLocaleString()} kcal`},{l:"DAILY WATER",v:`${water}L`},{l:`TOTAL (${days}d) CALORIES`,v:`${(cal*days).toLocaleString()} kcal`},{l:`TOTAL (${days}d) WATER`,v:`${(parseFloat(water)*days).toFixed(1)}L`}].map(({l,v})=>(
+          <div key={l} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:2,padding:"10px 12px"}}>
+            <div style={{fontFamily:"var(--mono)",fontSize:8,color:"rgba(255,255,255,0.3)",letterSpacing:2}}>{l}</div>
+            <div style={{fontFamily:"var(--display)",fontSize:20,color:accent,fontWeight:700,lineHeight:1.3}}>{v}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── CARD ───────────────────────────────────────────────────── */
+const TAG_COLORS={edible:"#3ddb5a",trap:"#f0901a",passive:"#5bc8f0",active:"#d0a030","long-term":"#9090d0",overnight:"#c060c0",critical:"#e05050",seasonal:"#60c090"};
+
+function Card({item,accent}){
+  const [open,setOpen]=useState(false);
+  const tc=TAG_COLORS[item.tag]||"#888";
+  return(
+    <div onClick={()=>setOpen(!open)} style={{background:"rgba(0,0,0,0.58)",border:`1px solid ${open?accent+"50":"rgba(255,255,255,0.07)"}`,borderLeft:`3px solid ${open?accent:"rgba(255,255,255,0.1)"}`,borderRadius:3,cursor:"pointer",transition:"all 0.22s ease",transform:open?"translateX(3px)":"none",backdropFilter:"blur(6px)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px"}}>
+        <span style={{fontSize:19}}>{item.icon}</span>
+        <span style={{flex:1,fontFamily:"var(--display)",fontSize:13,fontWeight:600,letterSpacing:2,color:"#e8ead8",textTransform:"uppercase"}}>{item.title}</span>
+        {item.tag&&<span style={{fontFamily:"var(--mono)",fontSize:9,padding:"2px 6px",border:`1px solid ${tc}40`,color:tc,background:`${tc}16`,borderRadius:1,letterSpacing:1}}>{item.tag}</span>}
+        <span style={{fontFamily:"var(--mono)",fontSize:11,color:"rgba(255,255,255,0.25)"}}>{open?"▲":"▼"}</span>
+      </div>
+      {open&&(
+        <div style={{padding:"2px 14px 14px",borderTop:"1px solid rgba(255,255,255,0.05)"}}>
+          <div style={{height:8}}/>
+          {item.facts.map((f,i)=>(
+            <div key={i} style={{display:"flex",gap:8,marginBottom:8,fontSize:13,lineHeight:1.65}}>
+              <span style={{fontFamily:"var(--mono)",fontSize:9,color:accent,letterSpacing:1,paddingTop:3,minWidth:70,flexShrink:0}}>{f.k}</span>
+              <span style={{color:"#c8cbb8"}}>{f.v}</span>
+            </div>
+          ))}
+          {item.steps&&(
+            <>
+              <div style={{fontFamily:"var(--mono)",fontSize:8,color:"rgba(255,255,255,0.25)",letterSpacing:2,borderTop:"1px solid rgba(255,255,255,0.06)",paddingTop:10,marginTop:6,marginBottom:8}}>PROCEDURE</div>
+              {item.steps.map((s,i)=>(
+                <div key={i} style={{display:"flex",gap:10,marginBottom:7,fontSize:13,lineHeight:1.55}}>
+                  <span style={{fontFamily:"var(--mono)",fontSize:11,color:accent,minWidth:22,paddingTop:1}}>{String(i+1).padStart(2,"0")}.</span>
+                  <span style={{color:"#c8cbb8"}}>{s}</span>
+                </div>
+              ))}
+            </>
+          )}
+          {item.warn&&<div style={{marginTop:10,padding:"8px 11px",background:"rgba(200,60,60,0.12)",border:"1px solid rgba(200,60,60,0.3)",borderLeft:"3px solid #e05050",borderRadius:2,fontFamily:"var(--mono)",fontSize:11,color:"#d07070",letterSpacing:.5,lineHeight:1.6}}>{item.warn}</div>}
+          {item.tip&&<div style={{marginTop:8,padding:"8px 11px",background:`${accent}0e`,border:`1px solid ${accent}28`,borderLeft:`3px solid ${accent}`,borderRadius:2,fontFamily:"var(--mono)",fontSize:11,color:accent,letterSpacing:.5,lineHeight:1.6}}>▸ {item.tip}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── BOOT SCREEN ────────────────────────────────────────────── */
+function BootScreen({onDone}){
+  const [lines,setLines]=useState([]); const [bar,setBar]=useState(0);
+  useEffect(()=>{
+    let i=0;
+    const iv=setInterval(()=>{
+      if(i<BOOT_LINES.length){setLines(l=>[...l,BOOT_LINES[i]]);setBar(Math.round((i+1)/BOOT_LINES.length*100));i++;}
+      else{clearInterval(iv);setTimeout(onDone,700);}
+    },280);
+    return()=>clearInterval(iv);
+  },[]);
+  return(
+    <div style={{position:"fixed",inset:0,background:"#000",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,flexDirection:"column"}}>
+      <div style={{fontFamily:"'Share Tech Mono',monospace",fontSize:"clamp(9px,2.5vw,14px)",color:"#3ddb5a",lineHeight:2.3,marginBottom:28,minHeight:200,textShadow:"0 0 10px #3ddb5a70",width:"min(520px,90vw)"}}>
+        {lines.map((l,i)=><div key={i} style={{animation:"fadeIn .3s ease"}}>{`> ${l}`}</div>)}
+        {lines.length<BOOT_LINES.length&&<span style={{animation:"blink .8s step-end infinite"}}>█</span>}
+      </div>
+      <div style={{width:"min(520px,90vw)"}}>
+        <div style={{height:3,background:"#111",borderRadius:2,overflow:"hidden",border:"1px solid #3ddb5a20"}}>
+          <div style={{height:"100%",background:"linear-gradient(90deg,#3ddb5a,#6dbf47)",width:`${bar}%`,transition:"width .28s ease",boxShadow:"0 0 8px #3ddb5a"}}/>
+        </div>
+        <div style={{fontFamily:"'Share Tech Mono',monospace",fontSize:9,color:"#3ddb5a40",marginTop:5,textAlign:"right"}}>{bar}%</div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── EMERGENCY OVERLAY ──────────────────────────────────────── */
+function EmergencyOverlay({onClose}){
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.98)",zIndex:10000,overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
+      <div style={{maxWidth:600,margin:"0 auto",padding:"20px 16px"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
+          <div>
+            <div style={{fontFamily:"'Oswald',sans-serif",fontSize:"clamp(20px,5vw,34px)",fontWeight:700,color:"#e05050",letterSpacing:4,textTransform:"uppercase",textShadow:"0 0 24px #e0505050"}}>⚠ EMERGENCY PROTOCOL</div>
+            <div style={{fontFamily:"'Share Tech Mono',monospace",fontSize:9,color:"#803030",letterSpacing:3,marginTop:3}}>RULE OF 3s — FOLLOW IN ORDER WITHOUT DEVIATION</div>
+          </div>
+          <button onClick={onClose} style={{background:"none",border:"1px solid #e05050",color:"#e05050",padding:"6px 14px",fontFamily:"'Share Tech Mono',monospace",fontSize:11,letterSpacing:2,cursor:"pointer",borderRadius:2,flexShrink:0,marginLeft:12}}>✕ CLOSE</button>
+        </div>
+        <div style={{background:"rgba(200,50,50,0.08)",border:"1px solid rgba(200,50,50,0.3)",borderRadius:3,padding:"10px 14px",marginBottom:16,fontFamily:"'Share Tech Mono',monospace",fontSize:10,color:"#b06060",letterSpacing:1,lineHeight:2}}>
+          3 MIN without air  ·  3 HRS without shelter in extreme weather  ·  3 DAYS without water  ·  3 WEEKS without food
+        </div>
+        {EMERGENCY_STEPS.map((s,i)=>(
+          <div key={i} style={{display:"flex",gap:14,marginBottom:12,padding:"12px 14px",background:"rgba(200,50,50,0.05)",border:"1px solid rgba(200,50,50,0.12)",borderLeft:`3px solid ${i===0?"#e05050":"rgba(200,50,50,0.25)"}`,borderRadius:3}}>
+            <div style={{fontSize:26,flexShrink:0}}>{s.icon}</div>
+            <div>
+              <div style={{fontFamily:"'Oswald',sans-serif",fontWeight:600,fontSize:14,letterSpacing:3,color:"#d06060",marginBottom:4}}>{s.n}. {s.title}</div>
+              <div style={{fontFamily:"'Source Serif 4',serif",fontSize:13,color:"#a08080",lineHeight:1.7}}>{s.body}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── SEARCH MODAL ───────────────────────────────────────────── */
+function SearchModal({onClose}){
+  const [q,setQ]=useState("");
+  const all=[];
+  Object.entries(DATA).forEach(([tid,cats])=>Object.entries(cats).forEach(([cid,items])=>items.forEach(it=>all.push({...it,tid,cid}))));
+  const results=q.length>1?all.filter(it=>it.title.toLowerCase().includes(q.toLowerCase())||it.facts?.some(f=>f.v.toLowerCase().includes(q.toLowerCase()))):[];
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.93)",zIndex:10000,display:"flex",flexDirection:"column",alignItems:"center",paddingTop:"8vh"}} onClick={onClose}>
+      <div style={{width:"min(640px,95vw)",background:"#0d0f0a",border:"1px solid rgba(255,255,255,0.14)",borderRadius:4,overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
+        <div style={{display:"flex",alignItems:"center",gap:10,padding:"13px 16px",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
+          <span style={{opacity:.4,fontSize:15}}>🔍</span>
+          <input autoFocus value={q} onChange={e=>setQ(e.target.value)} placeholder="Search all terrains, plants, techniques, medicines..." style={{flex:1,background:"none",border:"none",outline:"none",fontFamily:"var(--mono)",fontSize:13,color:"#e8ead8"}}/>
+          <button onClick={onClose} style={{background:"none",border:"none",color:"rgba(255,255,255,0.25)",fontSize:15,cursor:"pointer"}}>✕</button>
+        </div>
+        <div style={{maxHeight:"62vh",overflowY:"auto",padding:8}}>
+          {results.length===0&&q.length>1&&<div style={{padding:"24px",textAlign:"center",fontFamily:"var(--mono)",fontSize:10,color:"rgba(255,255,255,0.2)",letterSpacing:2}}>NO RESULTS FOUND</div>}
+          {results.map((it,i)=>{
+            const T=TERRAINS.find(t=>t.id===it.tid);
+            return(
+              <div key={i} style={{padding:"10px 12px",borderRadius:2,marginBottom:4,background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.05)",borderLeft:`3px solid ${T?.accent||"#888"}`}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:3}}>
+                  <span style={{fontFamily:"var(--display)",fontWeight:600,letterSpacing:2,fontSize:12,color:"#e8ead8",textTransform:"uppercase"}}>{it.icon} {it.title}</span>
+                  <span style={{fontFamily:"var(--mono)",fontSize:8,color:T?.accent,letterSpacing:1}}>{T?.icon} {it.tid.toUpperCase()} · {it.cid}</span>
+                </div>
+                <div style={{fontFamily:"var(--body)",fontSize:12,color:"rgba(200,203,184,0.5)",lineHeight:1.5}}>{it.facts?.[0]?.v}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── MAIN APP ───────────────────────────────────────────────── */
+function App(){
+  const [booted,setBooted]=useState(false);
+  const [terrain,setTerrain]=useState("forest");
+  const [cat,setCat]=useState("plants");
+  const [mode,setMode]=useState("guide");
+  const [emergency,setEmergency]=useState(false);
+  const [search,setSearch]=useState(false);
+  const T=TERRAINS.find(t=>t.id===terrain);
+  const items=DATA[terrain]?.[cat]||[];
+
+  useEffect(()=>{document.body.style.background="#080a06";},[]);
+
+  if(!booted) return <BootScreen onDone={()=>setBooted(true)}/>;
+
+  return(
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oswald:wght@300;400;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0;}
+        :root{
+          --accent:${T.accent};--mono:'Share Tech Mono',monospace;
+          --display:'Oswald',sans-serif;--body:'Source Serif 4',serif;
+          --text:#c8cbb8;--text-bright:#e8ead8;--text-dim:#7a7d6a;
+        }
+        body{background:#080a06;color:var(--text);font-family:var(--body);overflow-x:hidden;min-height:100vh;}
+        ::-webkit-scrollbar{width:3px;} ::-webkit-scrollbar-thumb{background:${T.accent}80;border-radius:2px;}
+        input::placeholder{color:rgba(200,203,184,0.28);}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+        @keyframes fadeIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+        @keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+        @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+      `}</style>
+
+      {emergency&&<EmergencyOverlay onClose={()=>setEmergency(false)}/>}
+      {search&&<SearchModal onClose={()=>setSearch(false)}/>}
+
+      {/* Scanline */}
+      <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:60,background:"repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px)",opacity:.5}}/>
+
+      {/* HEADER */}
+      <header style={{position:"sticky",top:0,zIndex:100,background:"rgba(8,10,6,0.96)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${T.accent}30`}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,padding:"9px 14px",borderBottom:"1px solid rgba(255,255,255,0.05)"}}>
+          <div style={{position:"relative",width:40,height:40,flexShrink:0}}>
+            <div style={{position:"absolute",inset:-3,borderRadius:"50%",border:`1px solid ${T.accent}40`,animation:"spin 10s linear infinite"}}/>
+            <div style={{width:40,height:40,background:T.accent,clipPath:"polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"var(--mono)",fontSize:10,fontWeight:700,color:"#000",letterSpacing:.5}}>P7</div>
+          </div>
+          <div style={{flex:1}}>
+            <div style={{fontFamily:"var(--display)",fontSize:"clamp(13px,3.5vw,20px)",fontWeight:700,letterSpacing:"clamp(2px,1vw,5px)",color:T.accent,textTransform:"uppercase",lineHeight:1,textShadow:`0 0 20px ${T.accent}50`}}>PROMETHEUS-7</div>
+            <div style={{fontFamily:"var(--mono)",fontSize:8,color:"rgba(200,203,184,0.3)",letterSpacing:2,marginTop:3}}>FIELD INTELLIGENCE · OFFLINE CAPABLE</div>
+          </div>
+          <div style={{display:"flex",gap:5}}>
+            <button onClick={()=>setSearch(true)} title="Search" style={{padding:"7px 10px",background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:2,color:"rgba(200,203,184,0.5)",fontFamily:"var(--mono)",fontSize:11,cursor:"pointer"}}>🔍</button>
+            <button onClick={()=>setEmergency(true)} title="Emergency Protocol" style={{padding:"7px 10px",background:"rgba(200,50,50,0.12)",border:"1px solid rgba(200,50,50,0.35)",borderRadius:2,color:"#e05050",fontFamily:"var(--mono)",fontSize:"clamp(8px,2vw,11px)",letterSpacing:1,cursor:"pointer",animation:"pulse 2.5s infinite",whiteSpace:"nowrap"}}>🆘 SOS</button>
+          </div>
+        </div>
+        <div style={{display:"flex",overflowX:"auto",scrollbarWidth:"none",padding:"0 10px"}}>
+          {TERRAINS.map(t=>(
+            <button key={t.id} onClick={()=>{setTerrain(t.id);setCat("plants");setMode("guide");}} style={{display:"flex",alignItems:"center",gap:5,padding:"8px 12px",background:terrain===t.id?`${t.accent}18`:"transparent",border:"none",borderBottom:`2px solid ${terrain===t.id?t.accent:"transparent"}`,color:terrain===t.id?t.accent:"rgba(200,203,184,0.35)",fontFamily:"var(--mono)",fontSize:9,letterSpacing:2,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0,transition:"all 0.18s",textTransform:"uppercase"}}>
+              <span style={{fontSize:13}}>{t.icon}</span>{t.name}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {/* TERRAIN HERO */}
+      <div style={{position:"relative",height:130,overflow:"hidden",background:`linear-gradient(135deg,${T.colDim},${T.col})`,borderBottom:`1px solid ${T.accent}25`,transition:"background 0.6s ease"}}>
+        <ParticleCanvas type={T.particle} accent={T.accent}/>
+        <div style={{position:"absolute",inset:0,background:"linear-gradient(to right,rgba(0,0,0,0.75),rgba(0,0,0,0.15))",padding:"16px 18px",display:"flex",flexDirection:"column",justifyContent:"flex-end"}}>
+          <div style={{fontFamily:"var(--mono)",fontSize:8,color:T.accent,letterSpacing:3,marginBottom:3}}>{T.tag}</div>
+          <div style={{fontFamily:"var(--display)",fontSize:"clamp(20px,5.5vw,38px)",fontWeight:700,letterSpacing:"clamp(1px,1vw,5px)",color:"#fff",textTransform:"uppercase",lineHeight:1,textShadow:`0 2px 24px ${T.accent}40`,transition:"color 0.4s"}}>{T.icon} {T.name}</div>
+          <div style={{fontFamily:"var(--body)",fontSize:11,color:"rgba(255,255,255,0.48)",marginTop:4,fontStyle:"italic",maxWidth:480}}>{T.desc}</div>
+        </div>
+        <div style={{position:"absolute",top:14,right:14}}>
+          <div style={{fontFamily:"var(--mono)",fontSize:7,color:"rgba(255,255,255,0.3)",letterSpacing:2,marginBottom:3,textAlign:"right"}}>THREAT LEVEL</div>
+          <div style={{display:"flex",gap:3,justifyContent:"flex-end"}}>
+            {[1,2,3,4,5].map(i=><div key={i} style={{width:13,height:4,borderRadius:1,background:i<=T.danger?(T.danger>=4?"#e05050":T.accent):"rgba(255,255,255,0.1)",boxShadow:i<=T.danger?`0 0 5px ${T.danger>=4?"#e05050":T.accent}`:"none",transition:"all 0.5s"}}/>)}
+          </div>
+        </div>
+      </div>
+
+      {/* MAIN CONTENT */}
+      <main style={{maxWidth:1100,margin:"0 auto",padding:14}}>
+        {/* Mode tabs */}
+        <div style={{display:"flex",gap:5,marginBottom:14,padding:5,background:"rgba(0,0,0,0.45)",borderRadius:4,border:"1px solid rgba(255,255,255,0.06)"}}>
+          {[["guide","📖 FIELD GUIDE"],["ai","🤖 AI ADVISOR"],["calc","⚖ CALCULATOR"]].map(([id,label])=>(
+            <button key={id} onClick={()=>setMode(id)} style={{flex:1,padding:"7px 4px",background:mode===id?`${T.accent}22`:"transparent",border:mode===id?`1px solid ${T.accent}55`:"1px solid transparent",borderRadius:3,color:mode===id?T.accent:"rgba(200,203,184,0.4)",fontFamily:"var(--mono)",fontSize:"clamp(8px,2vw,11px)",letterSpacing:"clamp(0px,0.5vw,2px)",cursor:"pointer",transition:"all 0.18s"}}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode==="ai"&&<AIAdvisor terrain={terrain} accent={T.accent}/>}
+        {mode==="calc"&&<SurvivalCalc accent={T.accent}/>}
+
+        {mode==="guide"&&(
+          <>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:14}}>
+              {CATEGORIES.map(c=>(
+                <button key={c.id} onClick={()=>setCat(c.id)} style={{display:"flex",alignItems:"center",gap:5,padding:"6px 11px",background:cat===c.id?`${T.accent}20`:"rgba(0,0,0,0.4)",border:cat===c.id?`1px solid ${T.accent}60`:"1px solid rgba(255,255,255,0.07)",borderRadius:2,color:cat===c.id?T.accent:"rgba(200,203,184,0.4)",fontFamily:"var(--mono)",fontSize:"clamp(9px,2vw,11px)",letterSpacing:1,cursor:"pointer",transition:"all 0.16s"}}>
+                  <span>{c.icon}</span><span style={{display:cat===c.id?"inline":"none"}}> {c.label}</span>
+                  <span style={{display:cat===c.id?"none":"inline"}}>{c.label.split(" ")[0]}</span>
+                </button>
+              ))}
+            </div>
+            {items.length>0?(
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:9}}>
+                {items.map((item,i)=>(
+                  <div key={i} style={{animation:`slideUp 0.28s ease both`,animationDelay:`${i*55}ms`}}>
+                    <Card item={item} accent={T.accent}/>
+                  </div>
+                ))}
+              </div>
+            ):(
+              <div style={{textAlign:"center",padding:"60px 20px",fontFamily:"var(--mono)",fontSize:10,color:"rgba(255,255,255,0.18)",letterSpacing:3,border:"1px dashed rgba(255,255,255,0.07)",borderRadius:3}}>
+                [ NO DATA FOR THIS CATEGORY ]<br/>
+                <span style={{fontSize:9,marginTop:8,display:"block",opacity:.7}}>Adapt nearest terrain techniques.</span>
+              </div>
+            )}
+          </>
+        )}
+
+        <div style={{marginTop:28,paddingTop:14,borderTop:"1px solid rgba(255,255,255,0.05)",display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:6}}>
+          <span style={{fontFamily:"var(--mono)",fontSize:8,color:"rgba(255,255,255,0.18)",letterSpacing:2}}>◉ ALL DATA EMBEDDED — WORKS WITHOUT INTERNET</span>
+          <span style={{fontFamily:"var(--mono)",fontSize:8,color:"rgba(255,255,255,0.12)",letterSpacing:1}}>⚠ VERIFY WITH LOCAL EXPERT · EDUCATIONAL USE ONLY</span>
+        </div>
+      </main>
+    </>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+</script>
+</body>
+</html>
